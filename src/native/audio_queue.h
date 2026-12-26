@@ -39,10 +39,17 @@ class OutputQueue {
 public:
     static constexpr std::size_t kFade = 128;              // frames (2.7 ms): fades and crossfades
     static constexpr std::size_t kCapacity = 48000 * 2;    // frames (2 s): beyond it the oldest go at once
-    static constexpr double kMaxAdjust = 0.005;            // the ratio at most 0.5 % off 1 (under 9 cents)
-    static constexpr double kP = 0.1;                      // ratio change per second of level error
-    static constexpr double kI = 0.01;                     // per second of error, per second
-    static constexpr double kSlew = 0.00005;               // the ratio's change at most this per push (~0.3 % a second)
+#if defined(__ANDROID__)
+    static constexpr double kMaxAdjust = 0.25;
+    static constexpr double kP = 0.6;
+    static constexpr double kI = 0.05;
+    static constexpr double kSlew = 0.004;
+#else
+    static constexpr double kMaxAdjust = 0.005;
+    static constexpr double kP = 0.1;
+    static constexpr double kI = 0.01;
+    static constexpr double kSlew = 0.00005;
+#endif
     static constexpr double kSmooth = 0.05;                // the level's smoothing per push (~20 pushes)
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
     static constexpr std::size_t kLateFrames = 1200;       // 25 ms of output without a push: the game is late (a VBlank is 16.7 ms)
