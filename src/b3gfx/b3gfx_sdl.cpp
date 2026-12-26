@@ -5045,11 +5045,7 @@ private:
         line_min_ = 1.0f;   // the 3D picture (and the depth-tested 2D) in sc.scene (sc.scene_resolve with MSAA)
         SDL_GPUTexture* picture = mirrored(cmd, sc, fp.mirror_x);   // gameopts: reversed when MIRROR MODE's
         const bool same = sc.w == t.w && sc.h == t.h;   // (MIRROR MODE at 100 %: a plain copy)
-#if defined(__ANDROID__)
-        const bool direct_swap = fmt == swap_format_;
-#else
         const bool direct_swap = false;
-#endif
         SDL_GPUColorTargetInfo ci{};
         ci.clear_color = SDL_FColor{0, 0, 0, 0};
         ci.load_op = direct_swap ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR;
