@@ -811,7 +811,8 @@ TEST(uninstall_only_a_folder_in_the_mods_folder) {   // moduninst: the launcher'
 TEST(install_says_when_it_cannot_clean_up) {   // modsec (review): remove_tree's result is not ignored
     const fs::path root = fs::absolute(kRoot / "cleanup");
     std::error_code e0;
-    fs::permissions(root / "mods" / ".install-stuck" / "locked", fs::perms::owner_all, e0);   // (a run stopped half way)
+    const fs::path stuck_locked = root / "mods" / ".install-stuck" / "locked";
+    if (fs::exists(stuck_locked)) fs::permissions(stuck_locked, fs::perms::owner_all, e0);
     fs::remove_all(root, e0);
     const fs::path mods = root / "mods";
     write(mods / ".install-stuck" / "locked" / "file.txt", "x");

@@ -247,7 +247,7 @@ namespace detail {
     const uint32x4_t fmax = vdupq_n_u32(kFmax);
     const uint32x4_t mag = vandq_u32(b, vdupq_n_u32(0x7FFFFFFFu));
     const uint32x4_t is = vcgtq_u32(mag, fmax);
-    return vbslq_u32(is, vorrq_u32(vandq_u32(b, vdupq_n_u32(kSign)), fmax), vminq_u32(b, fmax));
+    return vsubq_u32(b, vandq_u32(is, vsubq_u32(mag, fmax)));
 }
 [[gnu::always_inline]] inline int far_lanes(uint32x4_t a, uint32x4_t b) {
     const uint32x4_t ff = vdupq_n_u32(0xFF);
