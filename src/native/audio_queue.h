@@ -40,19 +40,25 @@ public:
     static constexpr std::size_t kFade = 128;              // frames (2.7 ms): fades and crossfades
     static constexpr std::size_t kCapacity = 48000 * 2;    // frames (2 s): beyond it the oldest go at once
 #if defined(__ANDROID__)
-    static constexpr double kMaxAdjust = 0.15;
-    static constexpr double kP = 0.25;
-    static constexpr double kI = 0.02;
-    static constexpr double kSlew = 0.001;
+    static constexpr double kMaxAdjust = 0.40;
+    static constexpr double kSlew = 0.005;
 #else
     static constexpr double kMaxAdjust = 0.005;
     static constexpr double kP = 0.1;
     static constexpr double kI = 0.01;
     static constexpr double kSlew = 0.00005;
 #endif
-    static constexpr double kSmooth = 0.05;                // the level's smoothing per push (~20 pushes)
+#if defined(__ANDROID__)
+    static constexpr double kSmooth = 0.15;
+#else
+    static constexpr double kSmooth = 0.05;
+#endif
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
-    static constexpr std::size_t kLateFrames = 1200;       // 25 ms of output without a push: the game is late (a VBlank is 16.7 ms)
+#if defined(__ANDROID__)
+    static constexpr std::size_t kLateFrames = 4800;
+#else
+    static constexpr std::size_t kLateFrames = 1200;
+#endif
 #if defined(__ANDROID__)
     static constexpr std::size_t kAdaptTarget = 8640;
 #else
@@ -232,16 +238,24 @@ private:
         dropped_ += d;
         ++drops_;
     }
-    // the rate: the level (smoothed, right after a push) against the target, P + I, slew-limited
     void control(std::size_t n) {
+#if defined(__ANDROID__)
         if (!playing_) return;
         ema_ = ema_ < 0.0 ? double(size_) : ema_ + (double(size_) - ema_) * kSmooth;
-        const double err = (ema_ - double(target_)) / 48000.0;   // seconds; positive: too much queued, read faster
+        const double frac = (ema_ - double(target_)) / std::max(double(target_), 1.0);
         const double dt = double(n) / 48000.0;
-        // the integral learns the steady drift only near the target (a burst or a stall is the P term's: no wind-up)
+        integ_ = std::clamp(integ_ + 0.35 * frac * dt, -kMaxAdjust, kMaxAdjust);
+        const double want = 1.0 + std::clamp(0.25 * frac + integ_, -kMaxAdjust, kMaxAdjust);
+        ratio_ += std::clamp(want - ratio_, -kSlew, kSlew);
+#else
+        if (!playing_) return;
+        ema_ = ema_ < 0.0 ? double(size_) : ema_ + (double(size_) - ema_) * kSmooth;
+        const double err = (ema_ - double(target_)) / 48000.0;
+        const double dt = double(n) / 48000.0;
         if (err > -kIntegrateWithin && err < kIntegrateWithin) integ_ = std::clamp(integ_ + kI * err * dt, -kMaxAdjust, kMaxAdjust);
         const double want = 1.0 + std::clamp(kP * err + integ_, -kMaxAdjust, kMaxAdjust);
         ratio_ += std::clamp(want - ratio_, -kSlew, kSlew);
+#endif
     }
 
     mutable std::mutex mu_;
