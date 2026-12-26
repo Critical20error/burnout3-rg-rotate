@@ -170,9 +170,10 @@ struct Rt {
         qr = pr = 0;
         qn = qs = pn = 0;
         nvh = 0;
-        std::memset(fl, 0, sizeof fl);
-        std::memset(cl, 0, sizeof cl);
-        std::memset(vh, 0, sizeof vh);
+        for (int i = 0; i < 4; ++i) {
+            fl[i].v = false;
+            cl[i].v = false;
+        }
     }
 
     std::uint32_t* qw(std::uint32_t a) { return mem + (a & 255u) * 4; }

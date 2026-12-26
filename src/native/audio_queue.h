@@ -39,20 +39,11 @@ class OutputQueue {
 public:
     static constexpr std::size_t kFade = 128;              // frames (2.7 ms): fades and crossfades
     static constexpr std::size_t kCapacity = 48000 * 2;    // frames (2 s): beyond it the oldest go at once
-#if defined(__ANDROID__)
-    static constexpr double kMaxAdjust = 0.40;
-    static constexpr double kSlew = 0.005;
-#else
     static constexpr double kMaxAdjust = 0.005;
     static constexpr double kP = 0.1;
     static constexpr double kI = 0.01;
     static constexpr double kSlew = 0.00005;
-#endif
-#if defined(__ANDROID__)
-    static constexpr double kSmooth = 0.15;
-#else
     static constexpr double kSmooth = 0.05;
-#endif
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
 #if defined(__ANDROID__)
     static constexpr std::size_t kLateFrames = 4800;
@@ -239,15 +230,6 @@ private:
         ++drops_;
     }
     void control(std::size_t n) {
-#if defined(__ANDROID__)
-        if (!playing_) return;
-        ema_ = ema_ < 0.0 ? double(size_) : ema_ + (double(size_) - ema_) * kSmooth;
-        const double frac = (ema_ - double(target_)) / std::max(double(target_), 1.0);
-        const double dt = double(n) / 48000.0;
-        integ_ = std::clamp(integ_ + 0.35 * frac * dt, -kMaxAdjust, kMaxAdjust);
-        const double want = 1.0 + std::clamp(0.25 * frac + integ_, -kMaxAdjust, kMaxAdjust);
-        ratio_ += std::clamp(want - ratio_, -kSlew, kSlew);
-#else
         if (!playing_) return;
         ema_ = ema_ < 0.0 ? double(size_) : ema_ + (double(size_) - ema_) * kSmooth;
         const double err = (ema_ - double(target_)) / 48000.0;
@@ -255,7 +237,6 @@ private:
         if (err > -kIntegrateWithin && err < kIntegrateWithin) integ_ = std::clamp(integ_ + kI * err * dt, -kMaxAdjust, kMaxAdjust);
         const double want = 1.0 + std::clamp(kP * err + integ_, -kMaxAdjust, kMaxAdjust);
         ratio_ += std::clamp(want - ratio_, -kSlew, kSlew);
-#endif
     }
 
     mutable std::mutex mu_;
