@@ -47,7 +47,12 @@ void memcpy_(const CallArgs& a, CallResult& r) {
     if (n) {
         if (void* hd = b3host::host_pointer(d, n); hd != nullptr)
             if (const void* hs = b3host::host_pointer(s, n); hs != nullptr) {
-                std::memcpy(hd, hs, n);
+                if (d == s) {
+                    ret32(r, d);
+                    return;
+                }
+                if (d < s || d >= s + n) std::memmove(hd, hs, n);
+                else for (std::uint32_t i = 0; i < n; ++i) put8(d + i, u8(s + i));
                 ret32(r, d);
                 return;
             }

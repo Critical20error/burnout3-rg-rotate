@@ -66,6 +66,8 @@ void sym_line(std::uint64_t pc, char* buf, std::size_t cap) {
 }  // namespace
 
 void start_game_thread_sampler() {
+    const char* e = std::getenv("B3_HOT_PROF");
+    g_hot_prof_enabled = e && e[0] == '1' && !e[1];
     if (!g_hot_prof_enabled) return;
     if (g_on.exchange(true)) return;
     struct sigaction sa{};

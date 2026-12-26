@@ -114,7 +114,7 @@ namespace hw {
 }  // namespace hw
 
 namespace vufast {
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) && defined(B3HOST_HAVE_PS2_FLOAT_ENV)
 inline constexpr bool kHw = true;
 #elif defined(B3HOST_HAVE_PS2_FLOAT_ENV)
 inline const bool kHw = [] {
@@ -244,10 +244,9 @@ namespace detail {
 [[gnu::always_inline]] inline uint32x4_t splat(std::uint32_t v) { return vdupq_n_u32(v); }
 [[gnu::always_inline]] inline void store(std::uint32_t* p, uint32x4_t v) { vst1q_u32(p, v); }
 [[gnu::always_inline]] inline uint32x4_t clamp255(uint32x4_t b) {
-    const uint32x4_t fmax = vdupq_n_u32(kFmax);
-    const uint32x4_t mag = vandq_u32(b, vdupq_n_u32(0x7FFFFFFFu));
-    const uint32x4_t is = vcgtq_u32(mag, fmax);
-    return vsubq_u32(b, vandq_u32(is, vsubq_u32(mag, fmax)));
+    const uint32x4_t e = vdupq_n_u32(kExp);
+    const uint32x4_t is = vceqq_u32(vandq_u32(b, e), e);
+    return vbslq_u32(is, vorrq_u32(vandq_u32(b, vdupq_n_u32(kSign)), vdupq_n_u32(kFmax)), b);
 }
 [[gnu::always_inline]] inline int far_lanes(uint32x4_t a, uint32x4_t b) {
     const uint32x4_t ff = vdupq_n_u32(0xFF);

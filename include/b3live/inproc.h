@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 
 #include "b3live/ring.h"   // kDelta / kKeyframe, now_ns
 
@@ -28,6 +29,7 @@ struct InprocRecord {
     std::uint64_t sched;   // lat1: the host time the input of the tick it shows was latched (b3r_submit_at; 0: none)
     std::uint32_t kind;    // kDelta / kKeyframe
     std::uint32_t size;    // body bytes
+    std::uint32_t alloc_bytes;
     std::uint8_t* body() { return reinterpret_cast<std::uint8_t*>(this + 1); }
 };
 
@@ -38,6 +40,7 @@ public:
     Inproc& operator=(const Inproc&) = delete;
     ~Inproc() {
         release(take());
+        std::lock_guard<std::mutex> l(pool_mu_);
         for (int i = 0; i < nfree_; ++i) std::free(free_[i].p);
     }
 
@@ -93,7 +96,7 @@ public:
 private:
     struct FreeBuf {
         InprocRecord* p;
-        std::size_t bytes;
+        std::size_t alloc_bytes;
     };
     static constexpr int kFreeMax = 16;
 
@@ -101,17 +104,30 @@ private:
 
     InprocRecord* alloc_record(std::size_t n) {
         const std::size_t need = sizeof(InprocRecord) + n;
-        for (int i = 0; i < nfree_; ++i) {
-            if (free_[i].bytes >= need) {
-                InprocRecord* r = free_[i].p;
-                free_[i] = free_[--nfree_];
-                return r;
+        std::lock_guard<std::mutex> l(pool_mu_);
+        for (int i = 0; i < nfree_;) {
+            if (free_[i].alloc_bytes < need) {
+                ++i;
+                continue;
             }
+            if (free_[i].alloc_bytes > need * 4) {
+                std::free(free_[i].p);
+                free_[i] = free_[--nfree_];
+                continue;
+            }
+            InprocRecord* r = free_[i].p;
+            const std::uint32_t ab = std::uint32_t(free_[i].alloc_bytes);
+            free_[i] = free_[--nfree_];
+            r->alloc_bytes = ab;
+            return r;
         }
-        return static_cast<InprocRecord*>(std::malloc(need));
+        InprocRecord* r = static_cast<InprocRecord*>(std::malloc(need));
+        if (r != nullptr) r->alloc_bytes = std::uint32_t(need);
+        return r;
     }
     void recycle_record(InprocRecord* r) {
-        const std::size_t bytes = sizeof(InprocRecord) + r->size;
+        const std::size_t bytes = r->alloc_bytes;
+        std::lock_guard<std::mutex> l(pool_mu_);
         if (nfree_ < kFreeMax) {
             free_[nfree_++] = {r, bytes};
             return;
@@ -124,6 +140,7 @@ private:
     std::atomic<std::uint64_t> queued_{0};
     std::atomic<std::uint32_t> closed_{0}, key_request_{0};
     bool sent_key_ = false, drop_pending_ = false;
+    std::mutex pool_mu_;
     FreeBuf free_[kFreeMax]{};
     int nfree_ = 0;
 };

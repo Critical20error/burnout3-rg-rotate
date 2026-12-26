@@ -170,10 +170,8 @@ struct Rt {
         qr = pr = 0;
         qn = qs = pn = 0;
         nvh = 0;
-        for (int i = 0; i < 4; ++i) {
-            fl[i].v = false;
-            cl[i].v = false;
-        }
+        for (auto& e : fl) e.v = false;
+        for (auto& e : cl) e.v = false;
     }
 
     std::uint32_t* qw(std::uint32_t a) { return mem + (a & 255u) * 4; }

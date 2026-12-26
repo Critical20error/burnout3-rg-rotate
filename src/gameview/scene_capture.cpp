@@ -126,6 +126,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #if defined(__SSE2__) || defined(_M_X64)
@@ -157,7 +158,7 @@ constexpr std::uint32_t kRamPageSlots = kRamEnd / kPage;
 struct Scene {
     std::FILE* out = nullptr;
     struct Page { std::uint8_t bytes[kPage]; std::uint8_t valid[kPage / 16]; };
-    Page* ram_pages[kRamPageSlots]{};
+    std::unique_ptr<Page> ram_pages[kRamPageSlots]{};
     std::map<std::uint32_t, Page> extra_pages;
     std::vector<std::uint8_t> buf;      // this poll's record body
     std::uint32_t runs = 0;
@@ -322,11 +323,10 @@ inline bool same_blocks(const std::uint8_t* a, const std::uint8_t* b, std::uint3
                                           _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + 16 * k))));
     return _mm_movemask_epi8(_mm_cmpeq_epi8(x, _mm_setzero_si128())) == 0xFFFF;
 #elif defined(__aarch64__) && defined(__ARM_NEON)
-    uint32x4_t x = vdupq_n_u32(0);
+    uint8x16_t x = vdupq_n_u8(0);
     for (std::uint32_t k = 0; k < n; ++k)
-        x = vorrq_u32(x, veorq_u32(vld1q_u32(reinterpret_cast<const uint32_t*>(a + 16 * k)),
-                                   vld1q_u32(reinterpret_cast<const uint32_t*>(b + 16 * k))));
-    return vmaxvq_u32(x) == 0;
+        x = vorrq_u8(x, veorq_u8(vld1q_u8(a + 16 * k), vld1q_u8(b + 16 * k)));
+    return vmaxvq_u32(vreinterpretq_u32_u8(x)) == 0;
 #else
     return std::memcmp(a, b, 16 * std::size_t(n)) == 0;
 #endif
@@ -335,7 +335,7 @@ inline bool none_zero16(const std::uint8_t* v) {
 #if defined(__SSE2__) || defined(_M_X64)
     return _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(v)), _mm_setzero_si128())) == 0;
 #elif defined(__aarch64__) && defined(__ARM_NEON)
-    return vmaxvq_u32(vld1q_u32(reinterpret_cast<const uint32_t*>(v))) != 0;
+    return vminvq_u8(vld1q_u8(v)) != 0;
 #else
     return std::memchr(v, 0, 16) == nullptr;
 #endif
@@ -344,8 +344,8 @@ inline bool none_zero16(const std::uint8_t* v) {
 Scene::Page& page_at(Scene& s, std::uint32_t page_base) {
     if (page_base < kRamEnd) {
         const std::uint32_t ix = page_base / kPage;
-        Scene::Page*& slot = s.ram_pages[ix];
-        if (!slot) slot = new Scene::Page();
+        std::unique_ptr<Scene::Page>& slot = s.ram_pages[ix];
+        if (!slot) slot = std::make_unique<Scene::Page>();
         return *slot;
     }
     return s.extra_pages[page_base];
@@ -410,13 +410,13 @@ bool same_except(std::uint32_t a, std::uint32_t n, std::uint32_t skip_lo, std::u
         if (k >= skip_lo && k < skip_hi) continue;
         const std::uint32_t b = a + k;
         const std::uint32_t pb = b & ~(kPage - 1);
-        Scene::Page* pg = nullptr;
+        const Scene::Page* pg = nullptr;
         if (pb < kRamEnd) {
-            pg = s.ram_pages[pb / kPage];
+            if (s.ram_pages[pb / kPage]) pg = s.ram_pages[pb / kPage].get();
         } else {
             const auto it = s.extra_pages.find(pb);
             if (it == s.extra_pages.end()) return false;
-            pg = const_cast<Scene::Page*>(&it->second);
+            pg = &it->second;
         }
         if (pg == nullptr || !pg->valid[(b & (kPage - 1)) / 16]) return false;
         if (pg->bytes[b & (kPage - 1)] != (s.ram ? s.ram[b] : s.read(s.memory, b))) return false;

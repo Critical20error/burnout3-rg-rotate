@@ -47,12 +47,9 @@ public:
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
 #if defined(__ANDROID__)
     static constexpr std::size_t kLateFrames = 4800;
-#else
-    static constexpr std::size_t kLateFrames = 1200;
-#endif
-#if defined(__ANDROID__)
     static constexpr std::size_t kAdaptTarget = 8640;
 #else
+    static constexpr std::size_t kLateFrames = 1200;
     static constexpr std::size_t kAdaptTarget = 5760;
 #endif
     static constexpr std::uint64_t kAdaptWindow = 48000ull * 10;   // two late starves within 10 s of output raise it
