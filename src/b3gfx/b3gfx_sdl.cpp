@@ -4846,11 +4846,7 @@ private:
         if (!cmd) return kNone;
         SDL_GPUColorTargetInfo ci{};
         ci.clear_color = SDL_FColor{0, 0, 0, 0};
-#if defined(__ANDROID__)
-        ci.load_op = e.drawn ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
-#else
         ci.load_op = SDL_GPU_LOADOP_CLEAR;
-#endif
         ci.texture = e.ms;
         ci.cycle = true;   // a frame still in flight may be sampling the previous map
         if (msaa_ > 1) {

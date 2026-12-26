@@ -9,11 +9,11 @@
 
 namespace b3settings {
 
-constexpr int kRgRotateProfileVersion = 8;
+constexpr int kRgRotateProfileVersion = 9;
 
 inline void apply_rg_rotate_profile(Settings& s) {
     s.fullscreen = true;
-    s.vsync = true;
+    s.vsync = false;
     s.frame_cap = 60;
     s.hud_wide = true;
     s.fe_layout = 0;
@@ -32,8 +32,8 @@ inline void apply_rg_rotate_profile(Settings& s) {
     s.car_reflections = 1;
     s.road_reflections = 0;
     s.reflect_distance = 0;
-    s.reflect_detail = 2;
-    s.reflect_update = 1;
+    s.reflect_detail = 0;
+    s.reflect_update = 0;
     s.car_detail_highest = false;
     s.hd_textures = false;
     s.whole_track = false;
