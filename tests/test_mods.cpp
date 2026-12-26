@@ -825,13 +825,15 @@ TEST(install_says_when_it_cannot_clean_up) {   // modsec (review): remove_tree's
     const bool locked = fs::exists(mods / ".install-stuck" / "locked" / "file.txt");
     write_zip(root / "s.zip", {{"mod.ini", "[mod]\nid = stuck\nversion = 1\napi = 1\n"}, {"data/A.BIN", "a"}});
     const InstallResult r = install_archive(root / "s.zip", mods);
-    if (locked) {   // (root removes it anyway)
+    if (locked) {
         CHECK(!r.ok && has(r.errors, "cannot clear") && has(r.warnings, "could not remove all of"));
         CHECK(!fs::exists(mods / "stuck"));
+        if (fs::exists(stuck_locked)) fs::permissions(stuck_locked, fs::perms::owner_all, ec_perm);
+        const InstallResult r2 = install_archive(root / "s.zip", mods);
+        CHECK(r2.ok && r2.warnings.empty() && fs::exists(mods / "stuck" / "data" / "A.BIN") && !fs::exists(mods / ".install-stuck"));
+    } else {
+        CHECK(r.ok && r.warnings.empty() && fs::exists(mods / "stuck" / "data" / "A.BIN") && !fs::exists(mods / ".install-stuck"));
     }
-    if (fs::exists(stuck_locked)) fs::permissions(stuck_locked, fs::perms::owner_all, ec_perm);
-    const InstallResult r2 = install_archive(root / "s.zip", mods);
-    CHECK(r2.ok && r2.warnings.empty() && fs::exists(mods / "stuck" / "data" / "A.BIN") && !fs::exists(mods / ".install-stuck"));
 }
 
 TEST(a_pack_of_game_files_without_mod_ini) {   // item 11: a community pack of replacement files (synthetic here)
