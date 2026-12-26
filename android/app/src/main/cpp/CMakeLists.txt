@@ -27,13 +27,12 @@ set(B3_CXX_COMMON
     -ffp-contract=off
     -fno-fast-math
     -fno-strict-aliasing
-    -ftrivial-auto-var-init=zero
     -fstrict-flex-arrays=0
     -fno-access-control
     -fpermissive
     -Wno-address-of-temporary
     -DB3_PS2_FLOAT=1
-    -DB3_BOUNCE_CANARY=1
+    -DB3_BOUNCE_CANARY=0
     -DB3_HW_DEV=0
     -DB3_NATIVE_FALLBACK=0
     -DB3_ANDROID_STATIC_RENDER=1
@@ -175,7 +174,7 @@ set(B3_ALL_CPP
 
 add_library(main SHARED ${B3_ALL_CPP})
 
-set_source_files_properties(${B3_GEN_UNITS} PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti")
+set_source_files_properties(${B3_GEN_UNITS} PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-ftrivial-auto-var-init=zero")
 
 target_compile_options(main PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:${B3_CXX_COMMON}>"

@@ -3993,7 +3993,7 @@ TEST(portable_mode_row) {
         return nullptr;
     };
     Settings s;
-    Env e{true};
+    Env e{};
     CHECK(find(build_content(s, e)) == nullptr);   // not shown: no row
     e.portable.shown = true;
     const Content c = build_content(s, e);
@@ -4005,11 +4005,13 @@ TEST(portable_mode_row) {
             for (const Row& row : t.rows) on_game_tab = on_game_tab || row.id == kRowPortable;
     CHECK(on_game_tab);
     e.portable.request = 1;   // asked of the launcher: shown on
-    r = find(build_content(s, e));
+    const Content pending = build_content(s, e);
+    r = find(pending);
     CHECK(r && r->value == 1 && r->description.find("at its next start") != std::string::npos);
     e.portable.on = true;
     e.portable.request = 0;
-    r = find(build_content(s, e));
+    const Content installed = build_content(s, e);
+    r = find(installed);
     CHECK(r && r->value == 0);
     e.launcher = true;   // the launcher's settings: its LAUNCHER tab has the row instead
     CHECK(find(build_content(s, e)) == nullptr);

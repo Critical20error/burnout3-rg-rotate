@@ -438,7 +438,9 @@ struct IncomingScope {
 // NativeOverride). A self-costing override (cost 0: libm) adds its exact count itself.
 inline void dispatch(gaddr function, const CallArgs& a, CallResult& r) {
     if (const NativeOverride* n = native_override(function)) {
+#if !defined(__ANDROID__)
         n->nested_calls->fetch_add(1, std::memory_order_relaxed);
+#endif
         n->entry(a, r);
         if (n->cost != 0) b3host::add_cost(n->cost);
         return;
@@ -454,7 +456,12 @@ inline R do_call(gaddr function, const A&... args) {
     auto run = [&](gaddr base) -> R {
         CallArgs a;
         if (const CallArgs* in = t_incoming) {   // pass-through (above)
+#if defined(__ANDROID__)
+            for (unsigned i = L.n_gpr; i < 8; ++i) a.gpr[i] = in->gpr[i];
+            for (unsigned i = L.n_fpr; i < 8; ++i) a.fpr[i] = in->fpr[i];
+#else
             for (unsigned i = 0; i < 8; ++i) { a.gpr[i] = in->gpr[i]; a.fpr[i] = in->fpr[i]; }
+#endif
         }
         a.n_gpr = L.n_gpr;
         a.n_fpr = L.n_fpr;

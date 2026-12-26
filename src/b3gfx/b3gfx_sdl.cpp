@@ -677,22 +677,9 @@ public:
         android_bloom_fast_ = bloom_fmt_ != scene_fmt_;
         SDL_Log("b3gfx: Android bloom buffers %s fast_downsample=%d", bloom_fmt_ == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM ? "RGBA8" : "scene",
                 android_bloom_fast_ ? 1 : 0);
-        android_motion_ma_fmt_ =
-            SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET)
-                ? SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT
-                : scene_fmt_;
-        android_env_depth_fmt_ = SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D16_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                                              SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)
-                                     ? SDL_GPU_TEXTUREFORMAT_D16_UNORM
-                                     : depth_format_;
-        android_env_color_fmt_ =
-            SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT, SDL_GPU_TEXTURETYPE_2D,
-                                         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
-                ? SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT
-                : SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                               SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
-                      ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM
-                      : scene_fmt_;
+        android_motion_ma_fmt_ = scene_fmt_;
+        android_env_depth_fmt_ = depth_format_;
+        android_env_color_fmt_ = scene_fmt_;
         android_depth_sample_ok_ = SDL_GPUTextureSupportsFormat(dev_, depth_format_, SDL_GPU_TEXTURETYPE_2D,
                                                                 SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
         SDL_Log("b3gfx: Android motion accum %s env color %s env depth %s scene depth sample %d scene %s",
@@ -4859,11 +4846,7 @@ private:
         if (!cmd) return kNone;
         SDL_GPUColorTargetInfo ci{};
         ci.clear_color = SDL_FColor{0, 0, 0, 0};
-#if defined(__ANDROID__)
-        ci.load_op = e.drawn ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
-#else
         ci.load_op = SDL_GPU_LOADOP_CLEAR;
-#endif
         ci.texture = e.ms;
         ci.cycle = true;   // a frame still in flight may be sampling the previous map
         if (msaa_ > 1) {
@@ -5045,11 +5028,7 @@ private:
         line_min_ = 1.0f;   // the 3D picture (and the depth-tested 2D) in sc.scene (sc.scene_resolve with MSAA)
         SDL_GPUTexture* picture = mirrored(cmd, sc, fp.mirror_x);   // gameopts: reversed when MIRROR MODE's
         const bool same = sc.w == t.w && sc.h == t.h;   // (MIRROR MODE at 100 %: a plain copy)
-#if defined(__ANDROID__)
-        const bool direct_swap = fmt == swap_format_;
-#else
         const bool direct_swap = false;
-#endif
         SDL_GPUColorTargetInfo ci{};
         ci.clear_color = SDL_FColor{0, 0, 0, 0};
         ci.load_op = direct_swap ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR;

@@ -126,10 +126,13 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
 #endif
 
 namespace {
@@ -150,12 +153,13 @@ std::vector<std::uint8_t> g_view1;   // the copy (header included); empty: none 
 
 constexpr std::uint32_t kRamEnd = 0x02000000U;   // 32 MiB main RAM
 constexpr std::uint32_t kPage = 0x1000U;
+constexpr std::uint32_t kRamPageSlots = kRamEnd / kPage;
 
 struct Scene {
     std::FILE* out = nullptr;
-    // shadow image of what was written: page -> bytes + per-16-byte-block "written" bits
     struct Page { std::uint8_t bytes[kPage]; std::uint8_t valid[kPage / 16]; };
-    std::map<std::uint32_t, Page> pages;
+    std::unique_ptr<Page> ram_pages[kRamPageSlots]{};
+    std::map<std::uint32_t, Page> extra_pages;
     std::vector<std::uint8_t> buf;      // this poll's record body
     std::uint32_t runs = 0;
     std::uint64_t records = 0, bytes_written = 0;
@@ -318,6 +322,11 @@ inline bool same_blocks(const std::uint8_t* a, const std::uint8_t* b, std::uint3
         x = _mm_or_si128(x, _mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(a + 16 * k)),
                                           _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + 16 * k))));
     return _mm_movemask_epi8(_mm_cmpeq_epi8(x, _mm_setzero_si128())) == 0xFFFF;
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+    uint8x16_t x = vdupq_n_u8(0);
+    for (std::uint32_t k = 0; k < n; ++k)
+        x = vorrq_u8(x, veorq_u8(vld1q_u8(a + 16 * k), vld1q_u8(b + 16 * k)));
+    return vmaxvq_u32(vreinterpretq_u32_u8(x)) == 0;
 #else
     return std::memcmp(a, b, 16 * std::size_t(n)) == 0;
 #endif
@@ -325,9 +334,21 @@ inline bool same_blocks(const std::uint8_t* a, const std::uint8_t* b, std::uint3
 inline bool none_zero16(const std::uint8_t* v) {
 #if defined(__SSE2__) || defined(_M_X64)
     return _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(v)), _mm_setzero_si128())) == 0;
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+    return vminvq_u8(vld1q_u8(v)) != 0;
 #else
     return std::memchr(v, 0, 16) == nullptr;
 #endif
+}
+
+Scene::Page& page_at(Scene& s, std::uint32_t page_base) {
+    if (page_base < kRamEnd) {
+        const std::uint32_t ix = page_base / kPage;
+        std::unique_ptr<Scene::Page>& slot = s.ram_pages[ix];
+        if (!slot) slot = std::make_unique<Scene::Page>();
+        return *slot;
+    }
+    return s.extra_pages[page_base];
 }
 
 // Captures [a, a+n) (widened to 16-byte blocks): appends the runs of blocks that differ from the shadow. `host`: the
@@ -345,10 +366,10 @@ void grab(std::uint32_t a, std::uint32_t n, const std::uint8_t* host = nullptr) 
         ++s.runs;
         run_len = 0;
     };
-    Scene::Page* page = nullptr;   // inproc1: one map lookup per page, not per block (map references stay valid)
-    std::uint32_t page_base = 1;
+    Scene::Page* page = nullptr;
+    std::uint32_t page_base = ~0u;
     for (std::uint32_t b = lo; b < hi; b += 16) {
-        if ((b & ~(kPage - 1)) != page_base) { page_base = b & ~(kPage - 1); page = &s.pages[page_base]; }
+        if ((b & ~(kPage - 1)) != page_base) { page_base = b & ~(kPage - 1); page = &page_at(s, page_base); }
         Scene::Page& pg = *page;
         const std::uint32_t off = b & (kPage - 1);
         // scenegrab (issue #15: 3.4% of the game thread on a slow CPU): most of a poll's watched bytes are as they
@@ -388,9 +409,17 @@ bool same_except(std::uint32_t a, std::uint32_t n, std::uint32_t skip_lo, std::u
     for (std::uint32_t k = 0; k < n; ++k) {
         if (k >= skip_lo && k < skip_hi) continue;
         const std::uint32_t b = a + k;
-        const auto it = s.pages.find(b & ~(kPage - 1));
-        if (it == s.pages.end() || !it->second.valid[(b & (kPage - 1)) / 16]) return false;
-        if (it->second.bytes[b & (kPage - 1)] != (s.ram ? s.ram[b] : s.read(s.memory, b))) return false;
+        const std::uint32_t pb = b & ~(kPage - 1);
+        const Scene::Page* pg = nullptr;
+        if (pb < kRamEnd) {
+            if (s.ram_pages[pb / kPage]) pg = s.ram_pages[pb / kPage].get();
+        } else {
+            const auto it = s.extra_pages.find(pb);
+            if (it == s.extra_pages.end()) return false;
+            pg = &it->second;
+        }
+        if (pg == nullptr || !pg->valid[(b & (kPage - 1)) / 16]) return false;
+        if (pg->bytes[b & (kPage - 1)] != (s.ram ? s.ram[b] : s.read(s.memory, b))) return false;
     }
     return true;
 }
@@ -430,14 +459,12 @@ void build_body(Scene& s, const std::uint32_t head[4], bool key) {
     std::vector<std::uint8_t>& body = s.key;
     body.clear();
     if (!key) {
-        body.resize(16);
-        std::memcpy(body.data(), head, 16);
-        body.insert(body.end(), s.buf.begin(), s.buf.end());
+        body.assign(s.buf.begin(), s.buf.end());
     } else {
         body.resize(16);
         std::uint32_t runs = 0, run_start = 0, run_end = 0;
         std::size_t run_at = 0;
-        for (const auto& [base, pg] : s.pages) {   // std::map: address order
+        const auto emit_page = [&](const Scene::Page& pg, std::uint32_t base) {
             for (std::uint32_t k = 0; k < kPage / 16; ++k) {
                 if (!pg.valid[k]) continue;
                 const std::uint32_t b = base + 16 * k;
@@ -453,7 +480,10 @@ void build_body(Scene& s, const std::uint32_t head[4], bool key) {
                 const std::uint32_t len = run_end - run_start;
                 std::memcpy(body.data() + run_at + 4, &len, 4);
             }
-        }
+        };
+        for (std::uint32_t ix = 0; ix < kRamPageSlots; ++ix)
+            if (s.ram_pages[ix]) emit_page(*s.ram_pages[ix], ix * kPage);
+        for (const auto& [base, pg] : s.extra_pages) emit_page(pg, base);
         const std::uint32_t kh[4] = {head[0], head[1], head[2], runs};
         std::memcpy(body.data(), kh, 16);
     }
@@ -857,7 +887,7 @@ void b3gv::on_poll(std::uint64_t poll, std::uint64_t vblank, const b3gv::Memory&
         std::fflush(stderr);
         std::abort();
     }
-    s.buf.clear();
+    s.buf.assign(16, 0);
     s.runs = 0;
 
     constexpr std::uint32_t kWorld = 0x522660U, kGm = 0x665EC0U;
@@ -1091,11 +1121,11 @@ void b3gv::on_poll(std::uint64_t poll, std::uint64_t vblank, const b3gv::Memory&
     b3hud_publish();                        // hud1: the 2D call stream of the frame drawn before this poll
 
     const std::uint32_t head[4] = {0x4B434954U, std::uint32_t(poll), std::uint32_t(vblank), s.runs};
+    std::memcpy(s.buf.data(), head, 16);
     if (s.out != nullptr) {
-        std::fwrite(head, 4, 4, s.out);
         std::fwrite(s.buf.data(), 1, s.buf.size(), s.out);
         ++s.records;
-        s.bytes_written += 16 + s.buf.size();
+        s.bytes_written += s.buf.size();
         if (poll % 600U == 0U) std::fflush(s.out);
     }
     if (s.live != nullptr) live_publish(s, head);
@@ -1108,7 +1138,7 @@ void b3gv::on_poll(std::uint64_t poll, std::uint64_t vblank, const b3gv::Memory&
         if (s.time_polls)
             s.times.push_back({std::uint32_t(poll), std::uint32_t(std::min<std::uint64_t>(dt, 0xFFFFFFFFu)),
                                std::uint32_t(std::min<std::uint64_t>(s.last_handover_ns, 0xFFFFFFFFu)),
-                               std::uint32_t(16 + s.buf.size())});
+                               std::uint32_t(s.buf.size())});
     }
 }
 

@@ -39,14 +39,19 @@ class OutputQueue {
 public:
     static constexpr std::size_t kFade = 128;              // frames (2.7 ms): fades and crossfades
     static constexpr std::size_t kCapacity = 48000 * 2;    // frames (2 s): beyond it the oldest go at once
-    static constexpr double kMaxAdjust = 0.005;            // the ratio at most 0.5 % off 1 (under 9 cents)
-    static constexpr double kP = 0.1;                      // ratio change per second of level error
-    static constexpr double kI = 0.01;                     // per second of error, per second
-    static constexpr double kSlew = 0.00005;               // the ratio's change at most this per push (~0.3 % a second)
-    static constexpr double kSmooth = 0.05;                // the level's smoothing per push (~20 pushes)
+    static constexpr double kMaxAdjust = 0.005;
+    static constexpr double kP = 0.1;
+    static constexpr double kI = 0.01;
+    static constexpr double kSlew = 0.00005;
+    static constexpr double kSmooth = 0.05;
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
-    static constexpr std::size_t kLateFrames = 1200;       // 25 ms of output without a push: the game is late (a VBlank is 16.7 ms)
-    static constexpr std::size_t kAdaptTarget = 5760;      // perf15: the raised target (120 ms)
+#if defined(__ANDROID__)
+    static constexpr std::size_t kLateFrames = 4800;
+    static constexpr std::size_t kAdaptTarget = 8640;
+#else
+    static constexpr std::size_t kLateFrames = 1200;
+    static constexpr std::size_t kAdaptTarget = 5760;
+#endif
     static constexpr std::uint64_t kAdaptWindow = 48000ull * 10;   // two late starves within 10 s of output raise it
     static constexpr std::uint64_t kAdaptCalm = 48000ull * 60;     // a minute of output without one lowers it again
 
@@ -221,13 +226,11 @@ private:
         dropped_ += d;
         ++drops_;
     }
-    // the rate: the level (smoothed, right after a push) against the target, P + I, slew-limited
     void control(std::size_t n) {
         if (!playing_) return;
         ema_ = ema_ < 0.0 ? double(size_) : ema_ + (double(size_) - ema_) * kSmooth;
-        const double err = (ema_ - double(target_)) / 48000.0;   // seconds; positive: too much queued, read faster
+        const double err = (ema_ - double(target_)) / 48000.0;
         const double dt = double(n) / 48000.0;
-        // the integral learns the steady drift only near the target (a burst or a stall is the P term's: no wind-up)
         if (err > -kIntegrateWithin && err < kIntegrateWithin) integ_ = std::clamp(integ_ + kI * err * dt, -kMaxAdjust, kMaxAdjust);
         const double want = 1.0 + std::clamp(kP * err + integ_, -kMaxAdjust, kMaxAdjust);
         ratio_ += std::clamp(want - ratio_, -kSlew, kSlew);

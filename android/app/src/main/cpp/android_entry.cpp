@@ -21,6 +21,8 @@ namespace {
 
 void prepare_android_env() {
     setenv("B3_VU0_AOT", "1", 0);
+    setenv("B3_SPU2_SPLIT", "1", 0);
+    setenv("B3_CAR_ENV", "sky", 0);
     setenv("B3_RG_ROTATE_PROFILE", "1", 1);
     b3settings::ensure_rg_rotate_pc_settings();
     if (const char* lib = SDL_GetAndroidInternalStoragePath()) setenv("B3PORT_EXE_DIR", lib, 0);
