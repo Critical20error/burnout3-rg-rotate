@@ -46,7 +46,11 @@ public:
     static constexpr double kSmooth = 0.05;                // the level's smoothing per push (~20 pushes)
     static constexpr double kIntegrateWithin = 0.02;       // s: the integral moves only within 20 ms of the target
     static constexpr std::size_t kLateFrames = 1200;       // 25 ms of output without a push: the game is late (a VBlank is 16.7 ms)
-    static constexpr std::size_t kAdaptTarget = 5760;      // perf15: the raised target (120 ms)
+#if defined(__ANDROID__)
+    static constexpr std::size_t kAdaptTarget = 8640;
+#else
+    static constexpr std::size_t kAdaptTarget = 5760;
+#endif
     static constexpr std::uint64_t kAdaptWindow = 48000ull * 10;   // two late starves within 10 s of output raise it
     static constexpr std::uint64_t kAdaptCalm = 48000ull * 60;     // a minute of output without one lowers it again
 

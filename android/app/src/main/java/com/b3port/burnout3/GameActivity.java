@@ -8,6 +8,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -17,6 +20,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLControllerManager;
 
 public class GameActivity extends SDLActivity {
     private static final int REQ_STORAGE = 9001;
@@ -40,6 +44,31 @@ public class GameActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         hideSystemUi();
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        final int src = event.getSource();
+        if ((src & InputDevice.SOURCE_CLASS_JOYSTICK) != 0
+                || (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+            if (SDLControllerManager.handleJoystickMotionEvent(event)) return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        final int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                || keyCode == KeyEvent.KEYCODE_CAMERA || keyCode == KeyEvent.KEYCODE_ZOOM_IN
+                || keyCode == KeyEvent.KEYCODE_ZOOM_OUT) {
+            return false;
+        }
+        if (SDLControllerManager.isDeviceSDLJoystick(event.getDeviceId())) {
+            final View decor = getWindow() != null ? getWindow().getDecorView() : null;
+            if (decor != null && SDLActivity.handleKeyEvent(decor, keyCode, event, null)) return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

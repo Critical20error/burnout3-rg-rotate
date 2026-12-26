@@ -677,22 +677,9 @@ public:
         android_bloom_fast_ = bloom_fmt_ != scene_fmt_;
         SDL_Log("b3gfx: Android bloom buffers %s fast_downsample=%d", bloom_fmt_ == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM ? "RGBA8" : "scene",
                 android_bloom_fast_ ? 1 : 0);
-        android_motion_ma_fmt_ =
-            SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET)
-                ? SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT
-                : scene_fmt_;
-        android_env_depth_fmt_ = SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_D16_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                                              SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)
-                                     ? SDL_GPU_TEXTUREFORMAT_D16_UNORM
-                                     : depth_format_;
-        android_env_color_fmt_ =
-            SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT, SDL_GPU_TEXTURETYPE_2D,
-                                         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
-                ? SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT
-                : SDL_GPUTextureSupportsFormat(dev_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                               SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
-                      ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM
-                      : scene_fmt_;
+        android_motion_ma_fmt_ = scene_fmt_;
+        android_env_depth_fmt_ = depth_format_;
+        android_env_color_fmt_ = scene_fmt_;
         android_depth_sample_ok_ = SDL_GPUTextureSupportsFormat(dev_, depth_format_, SDL_GPU_TEXTURETYPE_2D,
                                                                 SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
         SDL_Log("b3gfx: Android motion accum %s env color %s env depth %s scene depth sample %d scene %s",
