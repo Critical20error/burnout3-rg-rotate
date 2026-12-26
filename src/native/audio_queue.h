@@ -40,10 +40,10 @@ public:
     static constexpr std::size_t kFade = 128;              // frames (2.7 ms): fades and crossfades
     static constexpr std::size_t kCapacity = 48000 * 2;    // frames (2 s): beyond it the oldest go at once
 #if defined(__ANDROID__)
-    static constexpr double kMaxAdjust = 0.25;
-    static constexpr double kP = 0.6;
-    static constexpr double kI = 0.05;
-    static constexpr double kSlew = 0.004;
+    static constexpr double kMaxAdjust = 0.15;
+    static constexpr double kP = 0.25;
+    static constexpr double kI = 0.02;
+    static constexpr double kSlew = 0.001;
 #else
     static constexpr double kMaxAdjust = 0.005;
     static constexpr double kP = 0.1;
