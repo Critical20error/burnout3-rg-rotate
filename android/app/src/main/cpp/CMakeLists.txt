@@ -31,7 +31,7 @@ set(B3_CXX_COMMON
     -fno-access-control
     -fpermissive
     -Wno-address-of-temporary
-    -DB3_PS2_FLOAT=0
+    -DB3_PS2_FLOAT=1
     -DB3_BOUNCE_CANARY=0
     -DB3_HW_DEV=0
     -DB3_NATIVE_FALLBACK=0
