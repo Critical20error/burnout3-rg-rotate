@@ -737,7 +737,8 @@ TEST(replace_does_not_follow_links) {   // modsec: Replace removes the old folde
 TEST(uninstall_only_a_folder_in_the_mods_folder) {   // moduninst: the launcher's Uninstall
     const fs::path root = fs::absolute(kRoot / "uninstall");
     std::error_code e0;
-    fs::permissions(root / "mods" / "stuck" / "locked", fs::perms::owner_all, e0);   // (a run stopped half way)
+    const fs::path stuck_locked = root / "mods" / "stuck" / "locked";
+    if (fs::exists(stuck_locked)) fs::permissions(stuck_locked, fs::perms::owner_all, e0);
     fs::remove_all(root, e0);
     const fs::path mods = root / "mods", outside = root / "outside", shared = root / "shared";
     write(mods / "plain" / "mod.ini", "[mod]\nid = plain\nversion = 1\napi = 1\n");
@@ -816,7 +817,9 @@ TEST(install_says_when_it_cannot_clean_up) {   // modsec (review): remove_tree's
     fs::remove_all(root, e0);
     const fs::path mods = root / "mods";
     write(mods / ".install-stuck" / "locked" / "file.txt", "x");
-    fs::permissions(mods / ".install-stuck" / "locked", fs::perms::owner_read | fs::perms::owner_exec);   // its file cannot go
+    std::error_code ec_perm;
+    fs::permissions(mods / ".install-stuck" / "locked", fs::perms::owner_read | fs::perms::owner_exec, ec_perm);
+    CHECK(!ec_perm);
     std::error_code ec;
     fs::remove(mods / ".install-stuck" / "locked" / "file.txt", ec);
     const bool locked = fs::exists(mods / ".install-stuck" / "locked" / "file.txt");
@@ -826,7 +829,7 @@ TEST(install_says_when_it_cannot_clean_up) {   // modsec (review): remove_tree's
         CHECK(!r.ok && has(r.errors, "cannot clear") && has(r.warnings, "could not remove all of"));
         CHECK(!fs::exists(mods / "stuck"));
     }
-    fs::permissions(mods / ".install-stuck" / "locked", fs::perms::owner_all);
+    if (fs::exists(stuck_locked)) fs::permissions(stuck_locked, fs::perms::owner_all, ec_perm);
     const InstallResult r2 = install_archive(root / "s.zip", mods);
     CHECK(r2.ok && r2.warnings.empty() && fs::exists(mods / "stuck" / "data" / "A.BIN") && !fs::exists(mods / ".install-stuck"));
 }
