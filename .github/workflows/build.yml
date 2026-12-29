@@ -11,17 +11,18 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Download SDL3 3.4.2
+      - name: Download SDL3 3.4.22
         run: |
           mkdir -p ext
-          git clone --depth 1 --branch release-3.4.2 https://github.com ext/SDL3-3.4.2
+          curl -L -o SDL3-3.4.22.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+          tar -xzf SDL3-3.4.22.tar.gz -C ext/
       - name: Setup SDK and Build
         run: |
           chmod +x tools/android/*.sh
           tools/android/setup_sdk.sh
           export ANDROID_SDK_ROOT="$PWD/build/android/sdk"
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
-          export B3_SDL3_ROOT="$PWD/ext/SDL3-3.4.2"
+          export B3_SDL3_ROOT="$PWD/ext/SDL3-3.4.22"
           tools/android/build_apk.sh
       - uses: actions/upload-artifact@v4
         with:
