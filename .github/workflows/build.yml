@@ -1,0 +1,25 @@
+name: Build Android APK
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup SDK and Build
+        run: |
+          chmod +x tools/android/*.sh
+          tools/android/setup_sdk.sh
+          export ANDROID_SDK_ROOT=build/android/sdk
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          export B3_SDL3_ROOT=ext/SDL3-3.4.2
+          tools/android/build_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: burnout3-apk
+          path: android/app/build/outputs/apk/**/*.apk
