@@ -14,8 +14,7 @@ jobs:
       - name: Download SDL3 3.4.2
         run: |
           mkdir -p ext
-          wget -q https://github.com
-          tar -xzf SDL3-3.4.2.tar.gz -C ext/
+          git clone --depth 1 --branch release-3.4.2 https://github.com ext/SDL3-3.4.2
       - name: Setup SDK and Build
         run: |
           chmod +x tools/android/*.sh
